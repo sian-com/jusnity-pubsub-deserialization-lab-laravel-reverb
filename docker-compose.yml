@@ -1,4 +1,4 @@
-name: jusnity-pubsub-deserialization-lab
+name: jusnity-pubsub-deserialization-lab-main
 
 x-node: &node
   build: ./app
