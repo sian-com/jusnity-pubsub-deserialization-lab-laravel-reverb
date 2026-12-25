@@ -1,0 +1,63 @@
+name: jusnity-pubsub-deserialization-lab
+
+x-node: &node
+  build: ./app
+  init: true
+  depends_on:
+    broker:
+      condition: service_healthy
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend, shared]
+
+x-node-env: &node-env
+  BROKER_HOST: broker
+  # 空のときは、パスワードを送らずにブローカーへつなぐ
+  BROKER_PASSWORD: ${LAB_BROKER_PASSWORD:-}
+  LAB_SENDER_TOKEN: ${LAB_SENDER_TOKEN:-lab-sender-demo-token}
+  LAB_OPERATOR_TOKEN: ${LAB_OPERATOR_TOKEN:-lab-operator-demo-token}
+
+services:
+  broker:
+    image: redis:7-alpine
+    user: redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -h 127.0.0.1 ping | grep -qE 'PONG|NOAUTH'"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend, shared]
+
+  node-a:
+    <<: *node
+    environment:
+      <<: *node-env
+      NODE_NAME: node-a
+    ports:
+      - "127.0.0.1:${LAB_PORT:-50340}:8080"
+
+  node-b:
+    <<: *node
+    environment:
+      <<: *node-env
+      NODE_NAME: node-b
+    ports:
+      - "127.0.0.1:${LAB_NODE_B_PORT:-50341}:8080"
+
+  # 同じ共有ネットワークにいる、別の架空システム。ノードの HTTP だけを使う
+  neighbor:
+    image: redis:7-alpine
+    init: true
+    user: redis
+    command: ["sleep", "infinity"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [shared]
+
+networks:
+  backend:
+    internal: true
+  shared: {}
